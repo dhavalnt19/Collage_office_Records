@@ -52,3 +52,27 @@ Thumbs.db
 
 # Keep Docker build exclusions under version control
 !/web/.dockerignore
+
+# Additional private key stores, credential files and backup containers
+*.jks
+*.keystore
+*.kdbx
+*.ppk
+*.der
+*.p8
+*.db-*
+*.sqlite-*
+*.backup
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.age
+*.gpg
+*.credentials
+credentials.json
+service-account*.json
+.aws/
+.ssh/
