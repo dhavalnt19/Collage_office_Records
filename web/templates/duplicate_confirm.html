@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}
+<h1>{{action}}</h1>
+<section>{% if job.archive %}<p class="notice success">Verified backup · {{job.archive}}</p>{% endif %}
+{% if people %}<h2>{{people.0}} and {{people.1}}</h2>{% endif %}
+{% if job.operation == 'merge' %}<p>Keep <b>{{people.0}}</b>. Use that profile's name, phone and details for all current registrations. The old ID will be reserved for undo. Receipts, exam attempts and certificate numbers remain with their registrations. Reprinted certificates will show the retained name.</p>{% elif job.operation == 'undo' %}<p>Return the previously transferred registrations to {{people.1}}. New registrations stay where they are. No archived applications will be reopened.</p>{% elif job.operation == 'archive' %}<p>Only the rows marked Remove will go to the Recycle Bin. All other matches remain unchanged.</p>{% endif %}
+<table><tr><th>Action</th><th>REG</th><th>Student</th><th>Course · batch</th><th>Status</th><th>Fee</th></tr>
+{% for e in entries %}<tr><td>{% if e.destination %}<b style="color:#932d33">Remove</b> · keep REG-{{e.destination}}{% elif e.transfer %}Move to {{e.transfer}}{% else %}Keep{% endif %}</td><td>{{e.pk}}</td><td>{{e.student}}</td><td>{{e.offering}}</td><td>{% if e.removed %}Archived · {% endif %}{{e.status}}</td><td>{{e.payment}}</td></tr>{% endfor %}</table>
+<form class="sheet" method="post">{% csrf_token %}<p><label>Reason (omit personal information)<input name="reason" maxlength="150" required></label></p><p><label>Administrator password<input name="current" type="password" autocomplete="current-password" required></label></p><label><input type="checkbox" name="confirm" required> I checked the names, batches and REG numbers.</label><button>{{action}}</button> <a href="/duplicates/">Cancel</a></form></section>
+{% endblock %}

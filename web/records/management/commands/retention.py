@@ -27,6 +27,5 @@ class Command(BaseCommand):
             e.attempt_set.all().delete()
             Event.objects.create(entry=e, action="Retention purge")
             e.delete()
-            if not s.entry_set.exists():
-                s.delete()
+            s.cleanup_after_purge()
         print("Removed", len(due))

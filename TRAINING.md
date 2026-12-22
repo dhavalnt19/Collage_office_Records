@@ -52,3 +52,7 @@ Preview before confirming. Resolve any blocked rows and try again. Repeating the
 - Use [Administrator guide](ADMIN-DELETE.md) to archive and recover a test application.
 - In **System**, pause changes, verify another session cannot save, then resume. Review Activity history.
 - Have IT demonstrate the backup and restore drill. Repeat the sign-in checks from a faculty PC after restarting the main computer.
+
+## 7. Practice duplicate review
+
+On the test PC, create two fictional pending applications with different IDs but the same name and batch. Use the manual warning to proceed only for this test. Compare both IDs under **Duplicates**. Leave the original unticked and review removal of the other. Confirm the verified backup, check the Recycle Bin and restore the application. Practice marking a pair as different. Follow the [duplicate guide](Duplicate-Management.md) for merging and undo.

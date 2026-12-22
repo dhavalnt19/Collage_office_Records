@@ -31,3 +31,7 @@ Permanent deletion removes the registration, exam attempts, fee details, certifi
 | History and Settings | History is read-only even for administrators. Settings apply across the office and cannot be deleted as individual records. |
 
 A normal update keeps student records. The existing server retention command is a separate bulk operation for authorized machine operators. Do not run it for individual deletions.
+
+## Repeated student applications
+
+For a suspected duplicate, use **Duplicates** and check the [duplicate guide](Duplicate-Management.md) first. This workflow keeps at least one original and checks an encrypted backup before archiving. Undo a profile merge before restoring an archived application on a reserved ID.

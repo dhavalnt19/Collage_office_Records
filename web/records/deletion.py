@@ -176,8 +176,8 @@ def review(request, kind, pk):
                 if kind == "purge":
                     entry.attempt_set.all().delete()
                 obj.delete()
-                if kind == "purge" and not student.entry_set.exists():
-                    student.delete()
+                if kind == "purge":
+                    student.cleanup_after_purge()
                 messages.success(request, "Record deleted. History preserved.")
                 return redirect(back)
             form.add_error("current", "Incorrect administrator password.")

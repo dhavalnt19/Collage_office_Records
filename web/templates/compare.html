@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block content %}
+<a href="/duplicates/">← Duplicates</a><h1>Compare profiles</h1>
+<section><h2>{{match}} match</h2><p>Differences are highlighted. Verify the student with office records before making changes.</p>
+<table><tr><th>Field</th><th>{{a.code}}</th><th>{{b.code}}</th></tr>{% for key,x,y,diff in fields %}<tr {% if diff %}style="background:#fff1cf"{% endif %}><th>{{key}}</th><td>{{x|default:"—"}}</td><td>{{y|default:"—"}}</td></tr>{% endfor %}</table></section>
+<section><h2>Applications</h2>
+<form method="post" action="/duplicates/review/">{% csrf_token %}
+<input type="hidden" name="pair" value="{{a.pk}}"><input type="hidden" name="pair" value="{{b.pk}}"><table><tr><th>Remove</th><th>Student ID</th><th>REG</th><th>Course · batch</th><th>Applied</th><th>Status</th><th>Payment</th><th>Exam results</th></tr>
+{% for e in entries %}<tr {% if e.overlap %}style="background:#fff1cf"{% endif %}><td>{% if e.eligible and not ignored %}<input type="checkbox" name="ids" value="{{e.pk}}" aria-label="Remove REG-{{e.pk}}">{% else %}—{% endif %}</td><td>{{e.student.code}}</td><td>{% if e.removed %}REG-{{e.pk}}{% else %}<a target="_blank" rel="noopener" href="/record/{{e.pk}}/">REG-{{e.pk}}</a>{% endif %}</td><td>{{e.offering}}</td><td>{{e.applied}}</td><td>{% if e.removed %}Archived · {% endif %}{{e.status}}</td><td>{{e.payment}} · ₹{{e.fee}} {{e.method}}</td><td>{% for a in e.attempt_set.all %}{{a.marks}} {% empty %}—{% endfor %}</td></tr>{% endfor %}</table>
+{% if overlap and not ignored %}<p>Keep the original unchecked. Only unprotected pending or declined applications can be moved to the Recycle Bin. Resolve protected conflicts with the registrar.</p><button name="operation" value="archive">Review duplicate removal</button>{% endif %}</form></section>
+<div class="grid">
+<section><h2>Different people?</h2><form method="post" action="/duplicates/review/">{% csrf_token %}<input type="hidden" name="ids" value="{{a.pk}}"><input type="hidden" name="ids" value="{{b.pk}}">
+{% if ignored %}<button name="operation" value="recheck">Return to duplicate review</button>{% else %}<p>Hide this pair until their details change. Both records will stay in the register.</p><button name="operation" value="different" class="plain">Mark as different students</button>{% endif %}</form></section>
+{% if not ignored %}<section><h2>Same person?</h2>{% if overlap %}Review the overlapping batches first.{% elif conflict %}{{conflict}}{% else %}
+<p>Choose the profile to keep. All its details will be used. Current registrations from the other ID will move here. Archived records stay with the old ID.</p>
+<form method="post" action="/duplicates/review/">{% csrf_token %}
+<input type="hidden" name="ids" value="{{a.pk}}"><input type="hidden" name="ids" value="{{b.pk}}">
+<label><input required type="radio" name="primary" value="{{a.pk}}"> Keep {{a}}</label><label><input required type="radio" name="primary" value="{{b.pk}}"> Keep {{b}}</label>
+<button name="operation" value="merge">Review merge</button></form>{% endif %}</section>{% endif %}</div>
+{% endblock %}

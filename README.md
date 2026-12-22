@@ -1,4 +1,4 @@
-# Collage Office Records · RC6.2.3
+# Collage Office Records · RC6.2.4
 
 **For a new Windows 11 HP Z2 with no existing records, open [Z2-Windows.md](Z2-Windows.md) and follow section 1.** The full ZIP includes both previous Windows fixes. Open any .md file with Notepad.
 
@@ -30,3 +30,7 @@ Windows uses Docker Compose. Ubuntu K3s is a separate choice. Neither installati
 Sign in as administrator. Open **Settings → Portal name & logo**. Enter a name and choose a PNG or JPEG up to 500 KB and 4 megapixels. Check the preview and choose **Save appearance**. The sign-in page, staff header and browser title update on refresh. This option also appears in **System**.
 
 Leave the name blank to use the institute name. Without a new file the existing logo stays in place. Tick **Remove current logo** to clear it. The institute name used for certificates is separate. Existing Windows shortcut names stay unchanged. Changes appear in Activity history.
+
+## Review duplicate applications
+
+Open **Duplicates** as administrator or use the **Student review** filter in Register. Read the [duplicate management guide](Duplicate-Management.md) before removing or merging records. Update the web and vault services together. Reviews require a new encrypted backup before application removal, merging or undo.

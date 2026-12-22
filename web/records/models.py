@@ -34,6 +34,23 @@ class Student(m.Model):
     revision = m.PositiveIntegerField(default=0)
     phone = m.CharField(max_length=20, blank=True)
 
+    def cleanup_after_purge(self):
+        # A reserved ID is still needed while any transferred registration survives.
+        for link in self.aliases.select_for_update().select_related("source"):
+            live = list(
+                self.entry_set.filter(pk__in=link.moved).values_list("pk", flat=True)
+            )
+            if not live and not link.source.entry_set.exists():
+                link.source.delete()
+            elif len(live) != len(link.moved):
+                link.moved = live
+                link.save(update_fields=["moved"])
+        if (
+            not self.entry_set.exists()
+            and not ProfileMerge.objects.filter(source=self).exclude(moved=[]).exists()
+        ):
+            self.delete()
+
     def __str__(self):
         return f"{self.code} · {self.name}"
 
@@ -159,3 +176,31 @@ class StaffBrowser(m.Model):
     approval = m.CharField(max_length=64, unique=True, null=True)
     activated = m.DateTimeField(null=True)
     revoked = m.BooleanField(default=False)
+
+
+class IdentityDecision(m.Model):
+    first = m.ForeignKey(Student, on_delete=m.CASCADE, related_name="+")
+    second = m.ForeignKey(Student, on_delete=m.CASCADE, related_name="+")
+    signature = m.CharField(max_length=64)
+
+    class Meta:
+        unique_together = ("first", "second")
+
+
+class ProfileMerge(m.Model):
+    source = m.OneToOneField(
+        Student, on_delete=m.CASCADE, related_name="merged_identity"
+    )
+    primary = m.ForeignKey(Student, on_delete=m.CASCADE, related_name="aliases")
+    moved = m.JSONField(default=list)
+    at = m.DateTimeField(auto_now_add=True)
+
+
+class DuplicateReview(m.Model):
+    actor = m.ForeignKey(User, on_delete=m.CASCADE)
+    at = m.DateTimeField(auto_now_add=True)
+    operation = m.CharField(max_length=12)
+    selection = m.JSONField()
+    signature = m.CharField(max_length=64)
+    state = m.CharField(max_length=12, default="pending")
+    archive = m.CharField(max_length=120, blank=True)

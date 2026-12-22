@@ -5,7 +5,7 @@ import os
 import subprocess
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -15,7 +15,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 from django.utils.timezone import localtime
 
-from records.models import Event, Maintenance, Version
+from records.models import DuplicateReview, Event, Maintenance, Version
 from records.views import cutoff, policy
 
 
@@ -32,6 +32,24 @@ def scheduled_backup_due(vault, now, hour):
         if stamp.hour >= hour and path.is_file() and path.stat().st_size:
             return False
     return True
+
+
+def pending_backup(backup):
+    recent = localtime() - timedelta(minutes=10)
+    ids = list(
+        DuplicateReview.objects.filter(state="pending", at__gte=recent)
+        .order_by("pk")
+        .values_list("pk", flat=True)[:100]
+    )
+    if not ids:
+        return
+    requests = DuplicateReview.objects.filter(pk__in=ids, state="pending")
+    try:
+        archive = backup()
+    except Exception:
+        requests.update(state="failed")
+        raise
+    requests.update(state="ready", archive=archive)
 
 
 class Command(BaseCommand):
@@ -119,6 +137,7 @@ class Command(BaseCommand):
                 "--no-owner",
                 "--exclude-table-data=django_session",
                 "--exclude-table-data=records_staffbrowser",
+                "--exclude-table-data=records_duplicatereview",
                 cfg["NAME"],
                 stdout=subprocess.PIPE,
             ).stdout
@@ -146,11 +165,23 @@ class Command(BaseCommand):
                 if stamp < cutoff(policy().backup_months):
                     old.unlink()
 
+            return path.name
+
         if mode == "now":
-            return backup()
+            backup()
+            return
+        next_daily = 0
         while True:
             try:
                 connections.close_all()
+                pending_backup(backup)
+                if time.monotonic() < next_daily:
+                    time.sleep(3)
+                    continue
+                next_daily = time.monotonic() + 300
+                DuplicateReview.objects.filter(
+                    at__lt=localtime() - timedelta(days=1)
+                ).delete()
                 p = policy()
                 if scheduled_backup_due(vault, localtime(), p.backup_hour):
                     Version.objects.filter(
@@ -160,7 +191,7 @@ class Command(BaseCommand):
                     backup()
             except Exception:
                 logging.getLogger(__name__).exception(
-                    "Backup failed. Retrying in five minutes."
+                    "Backup failed. Check the archive path and database."
                 )
                 try:
                     Event.objects.create(action="Scheduled backup failed")
@@ -171,4 +202,4 @@ class Command(BaseCommand):
                     logging.getLogger(__name__).exception(
                         "Could not record backup failure."
                     )
-            time.sleep(300)
+            time.sleep(3)

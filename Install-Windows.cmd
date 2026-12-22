@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 set "COUNTFILE="
 cd /d "%~dp0" || goto failed
-echo Collage Office Records - Windows Docker setup - RC6.2.3
+echo Collage Office Records - Windows Docker setup - RC6.2.4
 echo [1/6] Checking Docker Desktop and Compose
 if not exist "compose.yaml" goto extract
 if not exist "web\Dockerfile" goto extract

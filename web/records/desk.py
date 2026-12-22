@@ -319,7 +319,8 @@ def batch(r):
         if mode != "archive" and not e.removed:
             issue = "Select records in the Recycle Bin."
         elif mode == "restore" and (
-            e.removed < cutoff(policy().recovery_months)
+            hasattr(e.student, "merged_identity")
+            or e.removed < cutoff(policy().recovery_months)
             or (e.expiry and e.expiry <= localdate())
         ):
             issue = "The time to restore this record has passed."
@@ -339,8 +340,7 @@ def batch(r):
                     student = e.student
                     e.attempt_set.all().delete()
                     e.delete()
-                    if not student.entry_set.exists():
-                        student.delete()
+                    student.cleanup_after_purge()
                 else:
                     save_version(r, e, reason)
                     e.removed = localdate() if mode == "archive" else None

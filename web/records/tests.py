@@ -188,7 +188,9 @@ class Flow(TestCase):
         cfg.save()
         self.client.post("/apply/", dict(self.d, code=""))
         self.assertEqual(Entry.objects.count(), 1)
-        self.client.post("/apply/", dict(self.d, code="", field_Department="CS"))
+        self.client.post(
+            "/apply/", dict(self.d, code="", field_Department="CS", distinct="1")
+        )
         self.assertEqual(Student.objects.last().extra, {"Department": "CS"})
 
     def test_finance(self):
@@ -269,7 +271,7 @@ class Flow(TestCase):
 
     def test_status_denominator(self):
         self.act("Active")
-        self.client.post("/apply/", dict(self.d, code="SECOND"))
+        self.client.post("/apply/", dict(self.d, code="SECOND", distinct="1"))
         other = Entry.objects.last()
         other.enrolled = localdate()
         other.status = "Completed"

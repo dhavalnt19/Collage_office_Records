@@ -1,9 +1,15 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
-from records import deletion, desk, monitor, sharing
+from records import deletion, desk, duplicates, monitor, sharing
 from records import views as v
 
 urlpatterns = [
+    path("duplicates/", duplicates.dashboard),
+    path("duplicates/peers/<int:pk>/", duplicates.peers),
+    path("duplicates/compare/<int:a>/<int:b>/", duplicates.compare),
+    path("duplicates/review/", duplicates.review),
+    path("duplicates/review/<int:pk>/", duplicates.confirm),
+    path("duplicates/import.xlsx", duplicates.import_report),
     path("appearance/", desk.appearance),
     path("sharing/", sharing.sharing),
     path("pair/", sharing.pair),

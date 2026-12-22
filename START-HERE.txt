@@ -1,4 +1,4 @@
-COLLAGE OFFICE RECORDS   RC6.2.3
+COLLAGE OFFICE RECORDS   RC6.2.4
 Includes the Windows updater and Network Fix 2. No separate patches needed.
 
 Open README.md with Notepad.

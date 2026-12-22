@@ -13,6 +13,8 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.utils.timezone import localdate
 
+from .import_review import review_rows
+from .matching import name_key, phone_key
 from .models import Entry, ImportRun, Offering, Student
 from .views import admission_message, audit, create, new_code, policy
 
@@ -51,73 +53,96 @@ def read_rows(f):
         )
     records = []
     courses = []
-    refs = set()
+    invalid = []
     for line, row in enumerate(reader, 2):
         if not any(row):
             continue
-        if len(row) != len(headings) or len(records) >= 1500:
-            raise ImportProblem(
-                f"Row {line} has an unexpected length or exceeds the 1,500 row limit."
-            )
-        d = dict(zip(headings, [v.strip() for v in row]))
-        if any("\0" in x or len(x) > 1500 for x in row):
-            raise ImportProblem(f"Row {line} contains invalid text.")
-        ref = d["Registration ID"].upper()
-        name = " ".join(filter(None, [d["First Name"], d["Last Name"]]))
-        phone = d["Mobile Number (WhatsApp)"]
-        if not ref or len(ref) > 80 or not name or len(name) > 100 or len(phone) > 20:
-            raise ImportProblem(
-                f"Row {line} — check registration ID, name and phone length."
-            )
-        if ref in refs:
-            raise ImportProblem(
-                f"Row {line} repeats a registration ID. Combine choices with semicolons."
-            )
-        refs.add(ref)
-        if d["Email"]:
-            try:
-                validate_email(d["Email"])
-            except ValidationError:
-                raise ImportProblem(f"Row {line} — check email format.") from None
+        if line > 1501:
+            raise ImportProblem("Use up to 1,500 rows.")
+        start = len(courses)
         try:
-            dt = datetime.fromisoformat(d["Submitted At"])
-            india = ZoneInfo("Asia/Kolkata")
-            day = (
-                dt.astimezone(india) if dt.tzinfo else dt.replace(tzinfo=india)
-            ).date()
-        except (ValueError, OverflowError):
-            raise ImportProblem(
-                f"Row {line} — use an ISO timestamp under Submitted At."
-            ) from None
-        if day > localdate():
-            raise ImportProblem(f"Row {line} has a future application date.")
-        choices = []
-        for part in d["Selected Course(s)"].split(";"):
-            part = part.strip()
-            if not part:
-                continue
-            if part not in courses:
-                courses.append(part)
-            if courses.index(part) not in choices:
-                choices.append(courses.index(part))
-        if not choices or len(courses) > 100:
-            raise ImportProblem(
-                f"Check selected course names on row {line}. Maximum 100 different course names."
+            if len(row) != len(headings) or len(records) >= 1500:
+                raise ImportProblem(
+                    f"Row {line} has an unexpected length or exceeds the 1,500 row limit."
+                )
+            d = dict(zip(headings, [v.strip() for v in row]))
+            if any("\0" in x or len(x) > 1500 for x in row):
+                raise ImportProblem(f"Row {line} contains invalid text.")
+            ref = d["Registration ID"].upper()
+            name = " ".join(filter(None, [d["First Name"], d["Last Name"]]))
+            phone = d["Mobile Number (WhatsApp)"]
+            if (
+                not ref
+                or len(ref) > 80
+                or not name
+                or len(name) > 100
+                or len(phone) > 20
+            ):
+                raise ImportProblem(
+                    f"Row {line} — check registration ID, name and phone length."
+                )
+
+            if d["Email"]:
+                try:
+                    validate_email(d["Email"])
+                except ValidationError:
+                    raise ImportProblem(f"Row {line} — check email format.") from None
+            try:
+                dt = datetime.fromisoformat(d["Submitted At"])
+                india = ZoneInfo("Asia/Kolkata")
+                day = (
+                    dt.astimezone(india) if dt.tzinfo else dt.replace(tzinfo=india)
+                ).date()
+            except (ValueError, OverflowError):
+                raise ImportProblem(
+                    f"Row {line} — use an ISO timestamp under Submitted At."
+                ) from None
+            if day > localdate():
+                raise ImportProblem(f"Row {line} has a future application date.")
+            choices = []
+            for part in d["Selected Course(s)"].split(";"):
+                part = part.strip()
+                if not part:
+                    continue
+                if part not in courses:
+                    courses.append(part)
+                if courses.index(part) not in choices:
+                    choices.append(courses.index(part))
+            if not choices or len(courses) > 100:
+                raise ImportProblem(
+                    f"Check selected course names on row {line}. Maximum 100 different course names."
+                )
+            records.append(
+                {
+                    "line": line,
+                    "ref": ref,
+                    "name": name,
+                    "phone": phone,
+                    "day": day.isoformat(),
+                    "choices": choices,
+                    "fields": d,
+                }
             )
-        records.append(
-            {
-                "line": line,
-                "ref": ref,
-                "name": name,
-                "phone": phone,
-                "day": day.isoformat(),
-                "choices": choices,
-                "fields": d,
-            }
-        )
-    if not records:
+        except ImportProblem as exc:
+            del courses[start:]
+            invalid.append(
+                [
+                    line,
+                    dict(zip(headings, row)).get("Registration ID", "")[:80],
+                    "",
+                    "",
+                    "Invalid",
+                    str(exc),
+                ]
+            )
+    if not records and not invalid:
         raise ImportProblem("No registration rows found.")
-    return {"token": uuid.uuid4().hex, "rows": records, "courses": courses}
+    return {
+        "token": uuid.uuid4().hex,
+        "rows": records,
+        "courses": courses,
+        "invalid_rows": invalid,
+    }
 
 
 def options(data):
@@ -161,18 +186,30 @@ def commit(r, data):
     for pk in ids:
         if pk not in offers or offers[pk].revision != data["revisions"].get(str(pk)):
             raise ImportProblem("The batch changed. Preview the file again.")
+    review, accepted = review_rows(
+        data["rows"], india_ids=ids, invalid=data["invalid_rows"]
+    )
+    if data.get("chosen") != ids or review["report"] != data["report"]:
+        raise ImportProblem(
+            "Batch selection or matches changed. Review the selection again."
+        )
+    if (review["possible"] or review["invalid"]) and r.POST.get("valid_only") != "yes":
+        raise ImportProblem(
+            "Review the flagged rows or choose import valid records only."
+        )
     runs = {}
-    skipped = 0
+    skipped = review["duplicates"]
     saved = 0
     cfg = policy()
-    for row in data["rows"]:
+    for row in accepted:
         s = (
             Student.objects.select_for_update()
             .filter(registration_ref=row["ref"])
             .first()
         )
         if s and (
-            s.name.casefold() != row["name"].casefold() or s.phone != row["phone"]
+            name_key(s.name) != name_key(row["name"])
+            or phone_key(s.phone) != phone_key(row["phone"])
         ):
             raise ImportProblem(
                 f"Row {row['line']} conflicts with a saved registration. Check name and phone."
@@ -231,19 +268,43 @@ def india_import(r):
     try:
         if "india_confirm" in r.POST:
             data = r.session.pop("india_preview", None)
-            if not data or data["token"] != r.POST["india_confirm"]:
+            if (
+                not data
+                or "report" not in data
+                or data["token"] != r.POST["india_confirm"]
+            ):
                 raise ImportProblem(
                     "Preview expired or changed. Upload the file again."
                 )
             saved, skipped = commit(r, data)
             messages.success(
                 r,
-                f"{saved} applications saved. {skipped} already present, including any archived records.",
+                f"{saved} applications saved. {skipped} duplicates skipped. {data['possible'] + data['invalid']} for review.",
             )
             return redirect("/")
-        r.session.pop("india_preview", None)
-        data = read_rows(r.FILES["file"])
+        prev = r.session.pop("india_preview", None)
+        if "remap" in r.POST:
+            if not prev or prev["token"] != r.POST["remap"]:
+                raise ImportProblem("Preview expired. Upload again.")
+            data = prev
+            data["token"] = uuid.uuid4().hex
+        else:
+            data = read_rows(r.FILES["file"])
         mapping = options(data)
+        if "remap" in r.POST:
+            for i, m in enumerate(mapping):
+                selected = int(r.POST[f"batch{i}"])
+                if selected not in [o.pk for o in m["valid"]]:
+                    raise ImportProblem("Choose a valid batch.")
+                m["selected"] = selected
+        chosen = [m["selected"] for m in mapping]
+        if all(chosen) and len(set(chosen)) != len(chosen):
+            raise ImportProblem("Choose different batches for different courses.")
+        data["chosen"] = chosen if all(chosen) else None
+        info, _ = review_rows(
+            data["rows"], india_ids=data["chosen"], invalid=data["invalid_rows"]
+        )
+        data.update(info)
         r.session["india_preview"] = data
         audit(r, "IndiaAI preview", d=f"{len(data['rows'])} rows")
         return render(

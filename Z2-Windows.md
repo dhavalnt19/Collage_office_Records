@@ -11,7 +11,7 @@ Use this on the computer that will stay on during office hours. The main screen 
 3. Right-click the full ZIP and choose **Extract All**. Use a permanent folder such as C:\Office-RC622. Open **CollegeOffice** inside it. Keep all files together.
 4. Double-click **Office-Menu.cmd**. Press **1**. Wait for all six steps.
 5. Create the first administrator username and password when asked. The password stays invisible as you type. Repeat it and press Enter.
-6. Sign in. Check that the top of the page shows **RC6.2.3**. A new installation starts with an empty register.
+6. Sign in. Check that the top of the page shows **RC6.2.4**. A new installation starts with an empty register.
 7. Open **Settings**. Enter the college name, certificate signer and backup hour in Indian time. Choose an hour when the Z2 is running. Save. To rename the portal or change the logo, open Settings → Portal name & logo. Check the preview and select Save appearance.
 8. Follow [Staff practice](TRAINING.md) with fictional data on your test PC. On the new Z2, check backup and network access before you start office work.
 
@@ -63,3 +63,7 @@ If the update fails, keep staff signed out. Save the first error without passwor
 | Lost the faculty folder | Sharing option **3** makes another folder. Option **2** turns sharing off. Saved browser approvals remain until removed or expired. |
 
 For normal use, the main menu has **2** to start, **3** to stop and **7** to check the app. The sharing menu has its own numbers.
+
+## 7. Check the duplicate review feature
+
+Sign in as administrator. Look for **Duplicates** and the **Student review** filter on Register. Use the [duplicate guide](Duplicate-Management.md). Both web and vault must run this release for the automatic review backup. Faculty computers only need to refresh the page.

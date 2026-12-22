@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0" || exit /b 1
-echo Collage Office Records RC6.2.3 - Windows
+echo Collage Office Records RC6.2.4 - Windows
 echo.
 echo 1  Install on a new computer
 echo 2  Start the app

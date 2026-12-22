@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block content %}<a href="/duplicates/">← Duplicates</a><h1>Matches for {{student}}</h1><section>{% for p,label,reviewed in items %}<p><a href="/duplicates/compare/{{student.pk}}/{{p.pk}}/">Compare {{p}}</a> · {{label}} {% if reviewed %} · Verified different{% endif %}</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{page.previous_page_number}}">Previous</a>{% endif %} Page {{page.number}} of {{page.paginator.num_pages}} {% if page.has_next %}<a href="?page={{page.next_page_number}}">Next</a>{% endif %}</section>{% endblock %}

@@ -20,6 +20,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from lxml.etree import XMLSyntaxError
 from openpyxl.utils.exceptions import InvalidFileException
 
+from .matching import Directory, name_key, phone_key, register_index
 from .models import (
     Entry,
     Event,
@@ -71,7 +72,7 @@ def filtered(r, cohort=False):
                     return qs.none()
             qs = qs.filter(**{field: v})
     q = r.GET.get("q", "").strip()
-    return (
+    qs = (
         qs.filter(
             Q(student__name__icontains=q)
             | Q(student__code__icontains=q)
@@ -80,6 +81,10 @@ def filtered(r, cohort=False):
         if q
         else qs
     )
+
+    if r.user.is_superuser and r.GET.get("duplicate"):
+        qs = register_index(r).apply(qs, r.GET["duplicate"])
+    return qs
 
 
 @login_required
@@ -114,6 +119,10 @@ def home(r):
     maximum = max((x["count"] for x in cycles), default=1)
     params = r.GET.copy()
     params.pop("page", None)
+    extra = {}
+    if r.user.is_superuser:
+        index = register_index(r)
+        extra = {"possible_count": len(index.possible), "dup_count": len(index.dupes)}
     return render(
         r,
         "home.html",
@@ -121,6 +130,7 @@ def home(r):
             "maintenance": Maintenance.objects.first() if r.user.is_superuser else None,
             "cycles": cycles,
             **metrics(data),
+            **extra,
             "maximum": maximum,
             "rows": Paginator(data, 25).get_page(r.GET.get("page")),
             "filters": params.urlencode(),
@@ -435,10 +445,12 @@ def create(r, o, d, cfg=None, run=None):
         code=d["code"],
         defaults={"name": d["name"], "phone": d["phone"], "extra": extras(d)},
     )
+    s = Student.objects.select_for_update().get(pk=s.pk)
     if (
-        any(v and s.extra.get(k) != v for k, v in extras(d).items())
-        or s.name.casefold() != d["name"].casefold()
-        or (d["phone"] and s.phone != d["phone"])
+        hasattr(s, "merged_identity")
+        or any(v and s.extra.get(k) != v for k, v in extras(d).items())
+        or name_key(s.name) != name_key(d["name"])
+        or (d["phone"] and phone_key(s.phone) != phone_key(d["phone"]))
     ):
         raise ValueError("Student ID already has different details.")
     e = Entry.objects.create(
@@ -486,9 +498,12 @@ def apply(r):
     admin(r)
     initial = {}
     person = None
+    candidates = []
     cfg = policy()
-    if r.GET.get("student", "").isdigit():
-        person = get_object_or_404(Student, pk=r.GET["student"])
+    if r.GET.get("student", "").isdigit() and len(r.GET["student"]) <= 18:
+        person = get_object_or_404(
+            Student, pk=r.GET["student"], merged_identity__isnull=True
+        )
     if r.GET.get("offering", "").isdigit():
         initial["offering"] = r.GET["offering"]
     f = Admission(r.POST or None, cfg=cfg, initial=initial)
@@ -516,20 +531,19 @@ def apply(r):
                         d.update(name=person.name, phone=person.phone, code=person.code)
                     else:
                         d["code"] = new_code()
-                        if (
-                            d.get("phone")
-                            and Student.objects.filter(
-                                name__iexact=d["name"], phone=d["phone"]
-                            ).exists()
-                            and not r.POST.get("distinct")
-                        ):
+                        directory = Directory()
+                        matches = sorted(directory.find(d["name"], d.get("phone", "")))
+                        candidates = [directory.people[i] for i in matches[:30]]
+                        if matches and not r.POST.get("distinct"):
                             f.add_error(
                                 None,
-                                "A student with the same name and phone already exists. Open Register and search for the phone number. For a returning student, choose Register for another course.",
+                                "Possible existing student. Check the records below before saving.",
                             )
                     if not f.errors:
                         d["applied"] = today
                         e = create(r, o, d, cfg)
+                        if not person and candidates:
+                            audit(r, "New student confirmed as distinct", e)
                         if r.POST.get("action") == "enroll":
                             e.status = "Active"
                             e.enrolled = today
@@ -559,7 +573,13 @@ def apply(r):
     return render(
         r,
         "admission.html",
-        {"form": f, "person": person, "today": today, "choices": choices},
+        {
+            "form": f,
+            "person": person,
+            "today": today,
+            "choices": choices,
+            "candidates": candidates,
+        },
     )
 
 
@@ -707,7 +727,7 @@ class FileProblem(ValueError):
     """Plain-language feedback for a file the user can correct."""
 
 
-def parse(f, mapping=None, cfg=None, history=False):
+def parse(f, mapping=None, cfg=None, history=False, invalid=None):
     if f.size > 2_000_000:
         raise FileProblem("Choose a file smaller than 2 MB.")
     ext = f.name.lower().split(".")[-1]
@@ -790,25 +810,41 @@ def parse(f, mapping=None, cfg=None, history=False):
             k: str(row[i]).strip() if i < len(row) and row[i] is not None else ""
             for k, i in indexes.items()
         }
-        if any(v.startswith("=") for v in values.values()):
-            raise FileProblem(
-                f"Row {number} contains a formula. Paste the value instead."
-            )
-        form = Person(values, cfg=cfg)
-        if not form.is_valid():
-            key = next(iter(form.errors))
-            raise FileProblem(
-                f"Row {number} · {form.fields[key].label or key}: {form.errors[key][0]}"
-            )
+        if number > 1501:
+            raise FileProblem("Use up to 1,500 rows.")
         try:
-            out.append(
-                form.cleaned_data | (validate_history(values) if history else {})
+            if any(v.startswith("=") for v in values.values()):
+                raise FileProblem(
+                    f"Row {number} contains a formula. Paste the value instead."
+                )
+            form = Person(values, cfg=cfg)
+            if not form.is_valid():
+                key = next(iter(form.errors))
+                raise FileProblem(
+                    f"Row {number} · {form.fields[key].label or key}: {form.errors[key][0]}"
+                )
+            try:
+                out.append(
+                    form.cleaned_data | (validate_history(values) if history else {})
+                )
+            except (ValueError, KeyError, OverflowError) as exc:
+                raise FileProblem(
+                    f"Row {number} · Check the dates, payment and exam details against History.csv."
+                ) from exc
+            if invalid is not None:
+                out[-1]["_line"] = number
+        except FileProblem as exc:
+            if invalid is None:
+                raise
+            invalid.append(
+                [
+                    number,
+                    *[values.get(k, "")[:100] for k in ("code", "name", "phone")],
+                    "Invalid",
+                    str(exc),
+                ]
             )
-        except (ValueError, KeyError, OverflowError) as exc:
-            raise FileProblem(
-                f"Row {number} · Check the dates, payment and exam details against History.csv."
-            ) from exc
-    if not out:
+    if not out and not invalid:
         raise ValueError
     return out
 
@@ -817,8 +853,12 @@ def parse(f, mapping=None, cfg=None, history=False):
 def bulk(r):
     import uuid
 
+    from .import_review import review_rows
+
     admin(r)
-    if r.method == "POST" and ("india" in r.POST or "india_confirm" in r.POST):
+    if r.method == "POST" and (
+        "india" in r.POST or "india_confirm" in r.POST or "remap" in r.POST
+    ):
         from .india import india_import
 
         return india_import(r)
@@ -827,7 +867,10 @@ def bulk(r):
     if r.method == "POST":
         if "confirm" in r.POST:
             data = r.session.get("pending")
-            if data and data.get("issues"):
+            if data and (
+                "report" not in data
+                or (data.get("issues") and r.POST.get("valid_only") != "yes")
+            ):
                 r.session.pop("pending")
                 messages.error(
                     r,
@@ -843,20 +886,28 @@ def bulk(r):
                             or data["fields"] != cfg.fields
                         ):
                             raise ValueError
+                        review, valid = review_rows(
+                            data["rows"], o, invalid=data["invalid_rows"]
+                        )
+                        if not valid or review["report"] != data["report"]:
+                            raise ValueError
                         run = ImportRun.objects.create(
                             token=data["token"],
                             actor=r.user,
                             offering=o,
-                            total=len(data["rows"]),
+                            total=len(valid),
                         )
-                        for d in data["rows"]:
+                        for d in valid:
                             create(r, o, d, cfg, run)
                         audit(
                             r,
                             "Imported applications",
-                            d=str(len(data["rows"])) + " • " + str(o),
+                            d=f"{len(valid)} saved, {len(review['issues'])} skipped • {o}",
                         )
-                    messages.success(r, "Import complete.")
+                    messages.success(
+                        r,
+                        f"Import complete. {len(valid)} saved. {len(review['issues'])} skipped.",
+                    )
                     return redirect("/")
                 except (Offering.DoesNotExist, IntegrityError, ValueError, KeyError):
                     messages.error(
@@ -868,6 +919,7 @@ def bulk(r):
             data = None
         else:
             r.session.pop("pending", None)
+            r.session.pop("invalid_report", None)
             try:
                 o = Offering.objects.get(pk=r.POST["offering"], retired=False)
                 cols = {
@@ -876,58 +928,21 @@ def bulk(r):
                 }
                 if r.POST.get("mapping"):
                     cols = Mapping.objects.get(pk=r.POST["mapping"]).columns
-                rows = parse(r.FILES["file"], cols, cfg, "history" in r.POST)
-                if len({row["code"] for row in rows}) != len(rows):
-                    raise FileProblem(
-                        "A student ID appears twice in this file. Keep one row per student for this batch."
-                    )
-                if any(
-                    row.get("amount") and row["amount"] != str(o.fee) for row in rows
-                ):
-                    raise FileProblem(
-                        "A payment does not match the course fee. Check the amount column."
-                    )
+                invalid = []
+                rows = parse(r.FILES["file"], cols, cfg, "history" in r.POST, invalid)
+                review, valid = review_rows(rows, o, invalid=invalid)
+                if not valid and review["invalid"] == review["total"]:
+                    # Show the error report even when there is nothing to import.
+                    messages.error(r, review["issues"][0])
                 name = r.POST.get("layout", "").strip()[:60]
                 if name:
                     Mapping.objects.update_or_create(
                         name=name, defaults={"columns": cols}
                     )
                     audit(r, "Saved import layout", d=name)
-                codes = [row["code"] for row in rows]
-                present = set(
-                    Entry.objects.filter(
-                        offering=o, student__code__in=codes
-                    ).values_list("student__code", flat=True)
-                )
-                profiles = {s.code: s for s in Student.objects.filter(code__in=codes)}
-                issues = []
-                for n, row in enumerate(rows, 1):
-                    s = profiles.get(row["code"])
-                    if row["code"] in present:
-                        issues.append(
-                            f"Record {n} — duplicate application. Check Register or the Recycle Bin."
-                        )
-                    elif s and (
-                        s.name.casefold() != row["name"].casefold()
-                        or (row["phone"] and s.phone != row["phone"])
-                        or any(
-                            v and s.extra.get(k) != v for k, v in extras(row).items()
-                        )
-                    ):
-                        issues.append(
-                            f"Record {n} — student ID and profile do not match."
-                        )
-                    elif not available(
-                        o,
-                        date.fromisoformat(row["application date"])
-                        if row.get("application date")
-                        else localdate(),
-                    ):
-                        issues.append(f"Record {n} — admission dates do not match.")
                 data = {
-                    "issues": issues,
-                    "ready": len(rows) - len(issues),
-                    "duplicates": len(present),
+                    **review,
+                    "invalid_rows": invalid,
                     "id": o.pk,
                     "title": str(o),
                     "rows": rows,
@@ -935,7 +950,10 @@ def bulk(r):
                     "revision": o.revision,
                     "fields": cfg.fields,
                 }
-                r.session["pending"] = data
+                if valid or review["duplicates"] or review["possible"]:
+                    r.session["pending"] = data
+                else:
+                    r.session["invalid_report"] = data
             except FileProblem as error:
                 messages.error(r, f"{error} No records were added.")
             except (
@@ -1100,6 +1118,12 @@ def manage(r, pk):
     e = get_object_or_404(Entry.objects.select_for_update(), pk=pk)
     s = Student.objects.select_for_update().get(pk=e.student_id)
     e.student = s
+    if hasattr(s, "merged_identity"):
+        messages.error(
+            r,
+            "Undo this profile merge under Duplicates before restoring archived records.",
+        )
+        return redirect("/duplicates/")
     cfg = policy()
     versions = e.version_set.filter(at__date__gte=cutoff(cfg.recovery_months)).order_by(
         "-id"
@@ -1123,6 +1147,7 @@ def manage(r, pk):
                 if (
                     op == "recover"
                     and e.removed
+                    and not hasattr(s, "merged_identity")
                     and e.removed >= cutoff(cfg.recovery_months)
                     and (not e.expiry or e.expiry > localdate())
                 ):

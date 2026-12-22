@@ -3,7 +3,9 @@
 <h1>{% if person %}Register for another course{% else %}New student{% endif %}</h1>
 {% if person %}<p>{{person.name}} · {{person.phone}}</p>{% else %}<p>Returning student? <a href="/">Find their record</a> and choose “Register for another course”.</p>{% endif %}
 <form method="post">{% csrf_token %}{{form.non_field_errors}}
-{% if form.non_field_errors and not person %}<label><input type="checkbox" value="1" name="distinct"> I checked the register. This is a different person.</label>{% endif %}
+{% if candidates %}<section><h2>Check possible matches</h2>
+{% for s in candidates %}<p><b>{{s}}</b> · {{s.phone}}<br>{% for e in s.entry_set.all %}{% if e.removed %}{{e.offering}} (archived){% else %}<a href="/record/{{e.pk}}/" target="_blank" rel="noopener">View REG-{{e.pk}} · {{e.offering}}</a>{% endif %} {% endfor %}<br><a href="/apply/?student={{s.pk}}&amp;offering={{form.offering.value}}">Register for another course</a></p>{% endfor %}
+<small>Showing up to 30 matches. Check all names and phone numbers before proceeding.</small></section><label><input type="checkbox" value="1" name="distinct"> I checked the register. This is a different person.</label>{% endif %}
 {% include "field.html" with field=form.offering %}
 <p><small>Application date · {{today|date:"d M Y"}} (automatically set in India)</small></p>
 <p id="availability" role="status"></p>
