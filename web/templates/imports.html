@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block content %}<h1>Import history</h1>Only unchanged batches of applications can be reversed. Archived IDs remain reserved. Recover them individually from Recycle Bin.
+{% for i in runs %}<section><b>{{i.offering}} · {{i.total}} applications</b> · {{i.at}} · {{i.actor}}{% if i.reverted %} · Reversed{% else %}<form method="post">{% csrf_token %}<input name="reason" placeholder="Reason for reversal" required><button name="run" value="{{i.pk}}">Move batch to recovery</button></form>{% endif %}<p><a class="delete" href="/delete/import/{{i.pk}}/">Delete import summary</a></p></section>{% endfor %}
+{% if runs.has_previous %}<a href="?page={{runs.previous_page_number}}">← Previous</a>{% endif %}
+Page {{runs.number}} of {{runs.paginator.num_pages}}
+{% if runs.has_next %}<a href="?page={{runs.next_page_number}}">Next →</a>{% endif %}
+<section><h2>Saved column layouts</h2>{% for m in layouts %}<p>{{m.name}} · <a class="delete" href="/delete/layout/{{m.pk}}/">Delete layout</a></p>{% empty %}No saved layouts.{% endfor %}</section>{% endblock %}

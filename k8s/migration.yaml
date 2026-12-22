@@ -1,0 +1,52 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migration
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: migration
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: migration
+        image: localhost/collage-office:rc6
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: OFFICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_KEY
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: DB_PASSWORD
+        - name: OFFICE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_HOST
+        volumeMounts: []
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 400m
+            memory: 512Mi
+        command:
+        - python
+        - manage.py
+        - migrate
+        - --noinput
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+      volumes: []
+      restartPolicy: Never

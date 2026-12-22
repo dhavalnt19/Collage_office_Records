@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block content %}<section class="sheet"><a href="/faculty/">← Cancel and return</a>
+<h1>Remove faculty</h1><h2>{{teacher.get_full_name}} · {{teacher.username}}</h2>
+<p>This disables sign-in and removes assignments. Previous exam marks and history stay intact. Restoring access requires a new password and new assignments.</p>
+<p><b>Courses</b> · {% for o in courses %}{{o}}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</p>
+<p><b>Individual registrations</b> · {{total}}. Students losing their only individual teacher will be visible to Admin only until reassigned.</p>
+<form method="post">{% csrf_token %}{{form.as_p}}<button style="background:#903632">Confirm removal</button></form></section>{% endblock %}

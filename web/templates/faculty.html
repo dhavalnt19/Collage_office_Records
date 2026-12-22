@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}
+{% if target %}<section class="sheet"><a href="/faculty/">← All faculty</a><h1>{% if restore %}Restore faculty access{% else %}Reset faculty password{% endif %}</h1><h2>{{target.get_full_name}} · {{target.username}}</h2>
+<p>Choose a unique password and communicate it privately. Existing sessions will require sign-in again. The action and reason are recorded.</p>
+<form method="post">{% csrf_token %}{{form.as_p}}<button>{% if restore %}Restore without assignments{% else %}Reset password{% endif %}</button> <a href="/faculty/">Cancel</a></form></section>
+{% else %}<section><h1>Faculty</h1><p>Use <a href="/courses/">Courses</a> to add teachers or change batch assignments.</p>
+<table><tr><th>Name</th><th>Username</th><th>Last sign-in</th><th>Action</th></tr>{% for t in teachers %}<tr><td>{{t.get_full_name|default:"—"}}</td><td>{{t.username}}</td><td>{{t.last_login|default:"Never"}}</td><td><a href="/faculty/{{t.pk}}/reset/">Reset password</a> · <a style="color:#9c3323" href="/faculty/{{t.pk}}/remove/">Remove faculty</a></td></tr>{% empty %}<tr><td colspan="4">No active faculty yet.</td></tr>{% endfor %}</table></section>
+{% if pending %}<section><h2>Students awaiting reassignment</h2>Only Admin can see these registrations until you save a new assignment.
+{% for e in pending %}<p><a href="/manage/{{e.pk}}/">{{e.student}} · {{e.offering}}</a></p>{% endfor %}</section>{% endif %}
+{% if inactive %}<section><h2>Removed faculty</h2>{% for t in inactive %}<p>{{t.username}} · <a href="/faculty/{{t.pk}}/restore/">Restore with a new password</a></p>{% endfor %}</section>{% endif %}{% endif %}{% endblock %}

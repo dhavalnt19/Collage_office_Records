@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Connect a faculty device</h1>
+{% if link %}<div class="grid"><section>
+<h2>1. Open the faculty link</h2><p>Use this address on the faculty computer. On a phone, scan the QR code after your office has set up certificate trust.</p>
+<b style="overflow-wrap:anywhere">{{link}}</b><br>
+<img src="data:image/png;base64,{{qr}}" alt="QR code for the faculty link" style="max-width:200px;width:100%">
+<p>Stop if the browser shows a security warning. Check the certificate with the administrator.</p></section>
+<section><h2>2. Give the teacher a code</h2>
+<form method="post">{% csrf_token %}<p><label for="label">Device name</label><input id="label" name="label" placeholder="Example: Lab laptop 2" maxlength="60" required pattern=".*\S.*"></p><button>Create one-time code</button></form>
+{% if code %}<div class="notice success hide" role="status">{{label}}<p style="font: bold 22px monospace;letter-spacing:1px">{{code}}</p>Use this code once within 10 minutes. Do not refresh this page.</div>{% endif %}
+<p>The teacher enters the code and signs in with their own account.</p></section></div>
+{% else %}<section><h2>Sharing is off</h2>On your Windows Z2, right-click Share-Windows.cmd and choose Run as administrator. Choose 1 to enable sharing. Then reload this page.</section>{% endif %}
+<section><h2>Approved browsers and unused codes</h2>
+<p>Remove a browser to block its next request. Disable sharing on the Z2 to disconnect everyone.</p>
+{% for d in devices %}<form class="row" method="post">{% csrf_token %}<b>{{d.label}}</b> {% if d.activated %}Approved{% else %}Code waiting{% endif %} · Expires {{d.expires}} <button class="danger" name="remove" value="{{d.pk}}">Remove access</button></form>{% empty %}No devices yet.{% endfor %}</section>{% endblock %}

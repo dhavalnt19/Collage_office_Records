@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block content %}<h1>Academic calendar</h1><label>Month <input type="month" onchange="document.querySelectorAll('[data-month]').forEach(row=>row.hidden=this.value && this.value!==row.dataset.month)"></label>
+<section>{% for day,title,o in events %}<div data-month="{{day|date:'Y-m'}}"><p><b>{{day|date:"d M Y"}}</b> · {{title}} · {{o}} {% if day == today %}<mark>Today</mark>{% endif %}</p></div>{% empty %}No assigned courses with scheduled dates.{% endfor %}</section>{% endblock %}

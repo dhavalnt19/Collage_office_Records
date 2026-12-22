@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block content %}
+<section class="sheet">
+<a href="{{back}}">← Cancel and go back</a>
+<h1>{{title}}</h1><h2>{{label}}</h2>
+{% if blocked %}<p class="notice" role="alert">{{blocked}}</p>
+{% else %}<p class="notice">{{effect}}</p>
+<form method="post">{% csrf_token %}{{form.as_p}}
+<button class="danger">{{title}}</button> <a href="{{back}}">Cancel</a>
+</form>{% endif %}
+</section>{% endblock %}

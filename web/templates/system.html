@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% block content %}
+<h1>System status · RC6.2.3</h1>
+{% if not cluster and not request.staff_remote %}<section><h2>Faculty Wi-Fi access</h2><a class="btn" href="/sharing/">Connect a faculty device</a></section>{% endif %}
+<div class="row">
+<div class="tile">CPU used<b id="cpu">—</b></div><div class="tile">Memory used<b id="ram">—</b></div>
+<div class="tile">App disk used<b id="disk">—</b></div>
+<div class="tile">Signed-in accounts<b>{{accounts}}</b></div>
+{% if cluster %}<div class="tile">Web pods ready<b id="ready">—</b><small>Normal range 3 to 6</small></div>{% endif %}</div>
+<p hidden class="notice" id="diskalert">The app disk is at least 80% full. Check free space and move older backups to approved storage.</p>
+<p id="updated" role="status">Checking system…</p>
+<small>CPU and memory cover the Linux system running the app. On Windows this is the Docker virtual machine. Session counts refresh when you reopen this page.</small>
+<script>
+async function refreshStatus(){
+ const el=id=>document.getElementById(id);
+ try{
+ const response=await fetch('/system/readings/',{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const data=await response.json();
+ for(const key of ['cpu','ram','disk'])el(key).textContent=data[key]==null?'—':data[key]+'%';
+ el('diskalert').hidden=!data.warning;
+ if(el('ready'))el('ready').textContent=(data.ready??'—')+' / '+(data.target??'—');
+ el('updated').textContent=(data.scaling?'Automatic scaling · '+data.scaling+' · ':'')+'Checked at '+new Date().toLocaleTimeString();
+ }catch{for(const key of ['cpu','ram','disk','ready'])if(el(key))el(key).textContent='—';el('updated').textContent='Cannot read the latest status. Refresh the page or sign in again.'}
+}
+refreshStatus();setInterval(()=>{if(!document.hidden)refreshStatus()},30000);
+</script>
+<div class="grid"><section><h2>Service status</h2><p>{% if cluster %}Kubernetes{% else %}Standalone / Compose{% endif %} · {{engine}} connected</p>
+{% if size %}Database size {{size|filesizeformat}}{% endif %}<p>Free space on the app disk · {{free|filesizeformat}}</p>
+<p class="notice {% if fresh %}success{% endif %}">Backup · {% if fresh %}Verified within 24 hours{% elif m.last_error %}Failed — check backup logs{% else %}Run a backup now{% endif %}<br>{{m.last_backup|default:"No successful backup recorded"}}</p><a href="/guide/#backup">Backup instructions</a></section>
+<section><h2>Maintenance</h2>Pausing blocks new record changes for all users. Sign-in and system controls remain available.
+<form method="post">{% csrf_token %}{% if control.paused %}<button name="op" value="resume">Resume changes</button>{% else %}<button name="op" value="pause">Pause changes</button>{% endif %}</form>
+<h2>Portal appearance</h2><a href="/appearance/">Portal name &amp; logo</a></section></div>
+<section><h2>Signed-in sessions</h2>{% for u,expiry,token,own,s in sessions %}<form class="row" method="post">{% csrf_token %}{{u}} · Expires {{expiry}}{% if own %} · This session{% else %}<input type="hidden" name="token" value="{{token}}"><button name="op" value="end">End session</button>{% endif %}</form>{% endfor %}</section>{% endblock %}

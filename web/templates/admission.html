@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% block content %}
+<section class="sheet"><a href="/">← Register</a>
+<h1>{% if person %}Register for another course{% else %}New student{% endif %}</h1>
+{% if person %}<p>{{person.name}} · {{person.phone}}</p>{% else %}<p>Returning student? <a href="/">Find their record</a> and choose “Register for another course”.</p>{% endif %}
+<form method="post">{% csrf_token %}{{form.non_field_errors}}
+{% if form.non_field_errors and not person %}<label><input type="checkbox" value="1" name="distinct"> I checked the register. This is a different person.</label>{% endif %}
+{% include "field.html" with field=form.offering %}
+<p><small>Application date · {{today|date:"d M Y"}} (automatically set in India)</small></p>
+<p id="availability" role="status"></p>
+{% for field in form %}{% if field.name != "offering" %}{% include "field.html" with field=field %}{% endif %}{% endfor %}
+<div class="row"><button name="action" value="apply">Save application</button><button name="action" value="enroll">Save &amp; enroll</button>{% if not person %}<button class="plain" name="action" value="another">Save &amp; add another</button>{% endif %}</div>
+</form></section>
+{{choices|json_script:"availability-data"}}
+<script>
+const picker=document.getElementById('id_offering'), notes=JSON.parse(document.getElementById('availability-data').textContent),box=document.getElementById('availability');
+function showStatus(){
+ const warning=notes[picker.value];
+ box.textContent=picker.value?(warning||'Admissions open today'):'';
+ box.className=picker.value?(warning?'notice':'notice success'):'';
+ picker.form.querySelectorAll('button').forEach(b=>b.disabled=Boolean(warning));
+}
+picker.addEventListener('change',showStatus); showStatus();
+</script><style>button:disabled{opacity:.45;cursor:not-allowed}.field select{width:100%}</style>{% endblock %}

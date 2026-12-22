@@ -1,0 +1,54 @@
+# Local configuration and credentials
+.env
+.env.*
+*.env
+*.env.*
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+.secrets/
+secrets/
+# Database, backups, activity logs, exports and user-provided documents
+*.sqlite*
+*.db
+*.dump
+*.sql
+*.bak
+*.enc
+*.log
+*.zip
+*.bundle
+*.csv
+*.xls*
+*.pdf
+*.doc*
+*.tsv
+*.jsonl
+*.ndjson
+!/Sample.csv
+!/History.csv
+!/Standard.csv
+backups/
+vault/
+data/
+uploads/
+upload/
+exports/
+media/
+# Developer files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Keep Docker build exclusions under version control
+!/web/.dockerignore

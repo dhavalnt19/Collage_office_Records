@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block content %}
+<div class="row"><h1>Courses <small> &nbsp; {{items|length}} batches</small></h1><a class="btn" href="/courses/new/">+ New course</a></div>
+<form class="row" role="search"><input type="search" name="q" value="{{q}}" aria-label="Course or batch" placeholder="Find a course or batch" style="width:325px"><button>Search</button>{% if q %}<a href="/courses/">Clear</a>{% endif %}</form>
+{% if items %}<p><small>Newest first · Each batch has its own faculty and applications.</small></p>{% endif %}
+<div class="cards">
+{% for i in items %}<section class="card">
+<div class="row"><small>{{i.batch}}</small><mark style="margin-left:auto">{% if i.retired %}Closed{% elif i.open_now %}Open{% else %}Admissions closed{% endif %}</mark></div>
+<h2><a href="/courses/{{i.pk}}/">{{i.course}}</a></h2>
+{{i.start|date:"d M Y"}} – {{i.end|date:"d M Y"}}
+<p><small>Faculty</small><br>{% if i.names %}{{i.names}}{% else %}<a href="/courses/{{i.pk}}/#teachers">+ Assign faculty</a>{% endif %}</p>
+<div class="row metrics"><div><small>Fee</small><br>{% if i.fee %}₹{{i.fee}}{% else %}Free{% endif %}</div><div><small>Pass mark</small><br>{{i.pass_mark}} / 100</div><div><small>Applications</small><br><a href="/?course={{i.course|urlencode}}&amp;batch={{i.batch|urlencode}}">{{i.applications}} →</a></div></div>
+<div class="row"><a class="btn" href="/courses/{{i.pk}}/">Edit course</a><a class="delete" href="/delete/course/{{i.pk}}/">Delete batch</a>{% if i.open_now %}<a href="/apply/?offering={{i.pk}}">+ Add student</a>{% endif %}</div></section>
+{% empty %}<section>{% if q %}No matching courses. <a href="/courses/">See all courses</a>{% else %}<h2>Create your first course</h2><p>Choose a name and batch, set the dates and add a teacher. Students can be registered afterwards.</p><a href="/courses/new/">Create a course →</a>{% endif %}</section>{% endfor %}
+</div>{% endblock %}

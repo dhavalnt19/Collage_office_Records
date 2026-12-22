@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block content %}
+<section><h1>Review IndiaAI registrations</h1>
+<p>{{data.rows|length}} registration rows · {{total}} course selections. Already recorded applications will be skipped.</p>
+<form method="post">{% csrf_token %}
+{% for m in mapping %}<p><label for="b{{forloop.counter0}}">{{m.title}} · {{m.first}} to {{m.last}}</label>
+<select id="b{{forloop.counter0}}" name="batch{{forloop.counter0}}" required><option value="">Choose matching course and batch</option>{% for o in m.valid %}<option value="{{o.pk}}" {% if o.pk == m.selected %}selected{% endif %}>{{o}} · ₹{{o.fee}}</option>{% endfor %}</select>
+{% if not m.valid %}<strong>No available batch covers these dates. Check <a href="/courses/">Courses</a> and preview again.</strong>{% endif %}</p>{% endfor %}
+<p>Submission timestamps are converted to Indian time. Only non-closed batches that accept the shown dates are listed. Confirm each mapping before saving.</p>
+<table><tr><th>Registration ID</th><th>Name</th><th>Phone</th><th>Applied</th><th>Course choices</th></tr>
+{% for row in data.rows %}<tr><td>{{row.ref}}</td><td>{{row.name}}</td><td>{{row.phone}}</td><td>{{row.day}}</td><td>{% for k,v in row.fields.items %}{% if k == "Selected Course(s)" %}{{v}}{% endif %}{% endfor %}</td></tr>{% endfor %}</table>
+<button name="india_confirm" value="{{data.token}}">Confirm import</button> <a href="/import/">Cancel</a></form></section>{% endblock %}

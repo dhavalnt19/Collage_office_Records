@@ -1,0 +1,122 @@
+name: collegeoffice1
+x-app: &app
+  build: ./web
+  restart: unless-stopped
+  environment: &app-env
+    OFFICE_KEY: ${OFFICE_KEY:?Missing key}
+    DB_NAME: ${DB_NAME:-college}
+    DB_PASSWORD: ${DB_PASSWORD:?Missing password}
+    OFFICE_HOST: ${OFFICE_HOST:-}
+    COLLAGE_SHARE_IP: ${COLLAGE_SHARE_IP:-}
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${ROOT_PASSWORD:?Missing database administrator password}
+      DB_PASSWORD: ${DB_PASSWORD:?Missing password}
+      POSTGRES_DB: college
+    # Keep the initialization script inside the container even if the ZIP folder moves.
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        cat > /docker-entrypoint-initdb.d/01-role.sh <<'INIT_SCRIPT'
+        #!/bin/bash
+        set -e
+        psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname college --set=pw="$$DB_PASSWORD" <<'SQL'
+        CREATE ROLE registrar LOGIN PASSWORD :'pw';
+        ALTER DATABASE college OWNER TO registrar;
+        GRANT ALL ON SCHEMA public TO registrar;
+        SQL
+        INIT_SCRIPT
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "college"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:8790:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/',timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 35
+  vault:
+    <<: *app
+    environment:
+      <<: *app-env
+      VAULT_KEY: ${VAULT_KEY:?Missing recovery key}
+    command: ["python","manage.py","vault","schedule"]
+    volumes:
+      - type: bind
+        source: ${BACKUP_DIR:?Missing backup location}
+        target: /vault
+        bind:
+          create_host_path: false
+    depends_on:
+      web:
+        condition: service_healthy
+  faculty:
+    image: caddy:2-alpine
+    profiles: ["staff"]
+    restart: unless-stopped
+    ports:
+      - "${COLLAGE_SHARE_IP:-127.0.0.1}:8443:8443"
+    environment:
+      COLLAGE_SHARE_IP: ${COLLAGE_SHARE_IP:-127.0.0.1}
+    volumes:
+      - faculty_tls:/data
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        cat > /tmp/Caddyfile <<'CONFIG'
+        {
+          auto_https disable_redirects
+          default_sni {$$COLLAGE_SHARE_IP}
+          admin off
+        }
+        https://{$$COLLAGE_SHARE_IP}:8443 {
+          tls internal
+          request_body {
+            max_size 3MB
+          }
+          reverse_proxy web:8000 {
+            header_up Host {$$COLLAGE_SHARE_IP}:8443
+            header_up X-Office-Gateway staff
+            header_up X-Forwarded-Proto https
+          }
+        }
+        CONFIG
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    depends_on:
+      web:
+        condition: service_healthy
+  gateway:
+    image: caddy:2-alpine
+    profiles: ["office"]
+    restart: unless-stopped
+    ports:
+      - "${OFFICE_HOST:-127.0.0.1}:443:443"
+    environment:
+      OFFICE_HOST: ${OFFICE_HOST:-}
+      STAFF_NETWORK: ${STAFF_NETWORK:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      web:
+        condition: service_healthy
+volumes:
+  data:
+  certificates:
+  faculty_tls:

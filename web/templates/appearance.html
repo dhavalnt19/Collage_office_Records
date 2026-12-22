@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% block content %}
+<section class="sheet">
+<a href="/settings/">← Office settings</a>
+<h1>Portal name &amp; logo</h1>
+<p>All staff see these changes on the sign-in page and in the header. Certificates keep the institute name.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<p><label for="portal">Portal name</label>
+<input id="portal" name="portal_name" maxlength="120" value="{{value}}" placeholder="{{institute}}">
+<small>Leave blank to use {{institute}}.</small></p>
+<p><label for="upload">Choose a new logo</label>
+<input id="upload" type="file" accept="image/png,image/jpeg" name="logo">
+<small>PNG or JPEG, up to 500 KB and 4 megapixels. Leave empty to keep the current logo.</small></p>
+{% if control.logo %}<label><input type="checkbox" id="remove" name="remove_logo" value="yes"> Remove current logo</label>{% endif %}
+<p><small>HEADER PREVIEW</small></p>
+<div class="row" style="background:#102f4d;color:white;border-top:4px solid #e6a547;padding:18px;border-radius:6px;flex-wrap:nowrap">
+<img id="badge" alt="" {% if control.logo %}src="{{control.logo}}"{% else %}hidden{% endif %} style="height:36px;max-width:112px;object-fit:contain">
+<span id="mark" {% if control.logo %}hidden{% endif %}>▥</span>
+<strong id="preview" style="overflow-wrap:anywhere;min-width:0">{{value|default:institute}}</strong></div>
+<p id="warning" role="alert"></p>
+<div class="row"><button>Save appearance</button><a href="/settings/">Cancel</a></div>
+</form></section>
+<script>
+const field=document.getElementById('portal'), upload=document.getElementById('upload'),
+removeBox=document.getElementById('remove'), badge=document.getElementById('badge'),
+original=badge.getAttribute('src'), warning=document.getElementById('warning');
+let link;
+function refreshPreview(){
+ document.getElementById('preview').textContent=field.value.trim()||field.placeholder;
+ const file=upload.files[0];
+ if(link) URL.revokeObjectURL(link);
+ warning.textContent='';
+ let src=original;
+ if(removeBox && removeBox.checked) src=null;
+ else if(file){
+   if(file.size>512000 || !['image/png','image/jpeg'].includes(file.type)){
+     warning.textContent='Choose a PNG or JPEG up to 500 KB.'; upload.value='';
+   } else {link=URL.createObjectURL(file);src=link;}
+ }
+ badge.hidden=!src;
+ document.getElementById('mark').hidden=!!src;
+ if(src) badge.src=src; else badge.removeAttribute('src');
+}
+field.oninput=()=>{document.getElementById('preview').textContent=field.value.trim()||field.placeholder};
+upload.onchange=()=>{if(removeBox && upload.files.length)removeBox.checked=false;refreshPreview()};
+if(removeBox)removeBox.onchange=()=>{if(removeBox.checked)upload.value='';refreshPreview()};
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+COLLAGE OFFICE RECORDS   RC6.2.3
+Includes the Windows updater and Network Fix 2. No separate patches needed.
+
+Open README.md with Notepad.
+New Windows Z2 with no data? Read Z2-Windows.md section 1. Use menu 1.
+Already running on this PC? Read section 2. Use menu 4.
+Faculty PC? Only use the Faculty-Setup folder made by the Z2.
+Ubuntu? Read OPERATIONS.md for Compose or OFFICE-DEPLOYMENT.md for K3s.
+
+Keep the original folder and backups. Never copy office.env to faculty.
+The Z2 will not receive the test computer's records automatically.

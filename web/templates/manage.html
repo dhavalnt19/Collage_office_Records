@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block content %}
+<h1>{{e.student}}</h1>{{e.offering}} · {{e.status}} · <a href="/recovery/">Recycle Bin</a> {% if not e.removed %}· <a href="/record/{{e.pk}}/">Back to record</a>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="rev" value="{{e.revision}}"><input type="hidden" name="student_rev" value="{{e.student.revision}}">
+<section><label>Reason for this change</label><input style="width:100%" required maxlength="180" name="reason" placeholder="Enter a reason before choosing an action">
+{% if e.removed %}<p>Archived {{e.removed}} · <a class="delete" href="/delete/purge/{{e.pk}}/">Review permanent deletion</a></p><button name="op" value="recover">Restore record</button>{% else %}
+<div class="grid"><div><h2>Shared student profile</h2>{{form.as_p}}<button name="op" value="profile">Update all courses</button></div>
+<div><h2>Assign teachers</h2>{% if e.needs_assignment %}<p class="notice">Admin only until assignments are saved. Choose a replacement or save an empty selection to use the course roster.</p>{% endif %}<p>Leave all boxes empty to use the course teachers. Select names to give only those teachers access to this student.</p>
+{% for t in teachers %}<label><input type="checkbox" name="teachers" value="{{t.pk}}" {% if t.pk in selected %}checked{% endif %}>{{t}}</label>{% endfor %}<button name="op" value="assign" formnovalidate>Save teachers</button>
+<h2 id="fees">Corrections</h2>{% if e.method %}<button name="op" value="reverse" formnovalidate>Cancel payment for receipt R-{{e.pk}}-{{e.receipt}}</button>{% endif %}
+{% if e.exit_date %}<p><input type="date" name="day" value="{{e.exit_date|date:'Y-m-d'}}"><button name="op" value="correct exit" formnovalidate>Correct exit date</button></p><button name="op" value="reopen" formnovalidate>Reopen registration</button>{% endif %}
+{% if e.status == 'Completed' %}<button name="op" value="reissue" formnovalidate>Create certificate again</button>{% endif %}
+<p><a class="delete" href="/delete/entry/{{e.pk}}/">Delete registration</a></p></div></div>{% endif %}</section></form>
+{% if not e.removed %}<section><h2>Earlier versions</h2><p>Restoring registration restores status and scores. Payments are corrected separately. Restoring a profile changes all courses for the same student.</p>
+{% for v in versions %}<details><summary>{{v.at}} · {{v.actor}} · Before {{v.reason}}</summary><p>{{v.snapshot.name}} · {{v.snapshot.phone}} · {{v.snapshot.extra}} · {{v.snapshot.status}} · {{v.snapshot.exit}} · Marks {{v.snapshot.scores}}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="rev" value="{{e.revision}}"><input type="hidden" name="student_rev" value="{{e.student.revision}}"><input type="hidden" name="op" value="restore"><input type="hidden" name="version" value="{{v.pk}}"><input required name="reason" placeholder="Restoration reason"><button name="part" value="profile">Restore profile</button><button name="part" value="enrollment">Restore registration</button></form></details>{% empty %}No eligible versions.{% endfor %}</section>{% endif %}{% endblock %}

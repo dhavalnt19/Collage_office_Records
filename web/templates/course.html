@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block content %}
+<div style="max-width:950px;margin:auto">
+<a href="/courses/">← All courses</a>
+<h1>{% if editing %}Edit course{% else %}New course{% endif %}</h1>
+<form method="post" autocomplete="off">{% csrf_token %}{{form.stamp}}
+{% if form.errors or new.errors %}<div role="alert" class="notice">Please check the highlighted fields. Nothing was saved.{% if adding %} Re-enter both password fields.{% endif %}{{form.non_field_errors}}{{form.stamp.errors}}{{new.non_field_errors}}</div>{% endif %}
+<section><h2>1 &nbsp; Course and batch</h2>
+{% if locked %}<p>The name and batch are locked because this course has records. New fees and pass marks apply to future applications.</p>{% endif %}
+<div class="pair">{% include "field.html" with field=form.course %}{% include "field.html" with field=form.batch %}{% include "field.html" with field=form.start %}{% include "field.html" with field=form.end %}{% include "field.html" with field=form.fee %}{% include "field.html" with field=form.pass_mark %}</div>
+<small>For a free course, leave the fee at ₹0. Use a distinct batch such as 2027-A for each intake.</small>
+<details {% if form.opens.value or form.closes.value or form.opens.errors or form.closes.errors %}open{% endif %}><summary>Limit admission dates (optional)</summary><p>Leave blank to accept applications at any time.</p><div class="pair">{% include "field.html" with field=form.opens %}{% include "field.html" with field=form.closes %}</div></details>
+</section>
+<section id="teachers"><h2>2 &nbsp; Faculty</h2>
+<p>Tick everyone who teaches this batch. You can also assign teachers later.</p>
+{{form.faculty.errors}}<div class="choices">{% for teacher in form.faculty %}<label>{{teacher.tag}} {{teacher.choice_label}}</label>{% empty %}<small>No faculty accounts yet. Create the first one below.</small>{% endfor %}</div>
+<details class="add" {% if adding %}open{% endif %}><summary>+ Add new faculty</summary>
+<p>Create one faculty login and assign it when you save. Use a unique username. Share the login privately.</p>
+<div class="pair">{% include "field.html" with field=new.first_name %}{% include "field.html" with field=new.last_name %}</div>
+{% include "field.html" with field=new.username %}
+<div class="pair"><div class="field">{{new.password1.label_tag}}{{new.password1}}{{new.password1.errors}}</div><div class="field">{{new.password2.label_tag}}{{new.password2}}{{new.password2.errors}}</div></div>
+<small>Use at least 8 characters. Avoid common passwords, numbers alone and names.</small>
+<p><button type="button" class="plain" onclick="this.closest('details').querySelectorAll('input').forEach(el=>el.value='');this.closest('details').open=false">Clear new login</button></p></details>
+{% if editing %}<label>{{form.retired}} Close this course to new students</label>{% endif %}
+</section>
+<div class="row"><button type="submit">{% if editing %}Save changes{% else %}Save course{% endif %}</button><a href="/courses/">Cancel</a>
+{% if editing %}<a class="delete" href="/delete/course/{{form.instance.pk}}/">Delete batch</a>{% endif %}</div>
+</form></div>{% endblock %}

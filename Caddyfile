@@ -1,0 +1,16 @@
+{
+    auto_https disable_redirects
+}
+https://{$OFFICE_HOST} {
+    tls internal
+    @staff remote_ip {$STAFF_NETWORK}
+    handle @staff {
+        request_body {
+            max_size 3MB
+        }
+        reverse_proxy web:8000
+    }
+    handle {
+        respond "College staff network only" 403
+    }
+}

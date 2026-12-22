@@ -1,0 +1,225 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: true
+      containers:
+      - name: web
+        image: localhost/collage-office:rc6
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: OFFICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_KEY
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: DB_PASSWORD
+        - name: OFFICE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_HOST
+        - name: OFFICE_K3S
+          value: '1'
+        volumeMounts: []
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: 400m
+            memory: 512Mi
+        command:
+        - gunicorn
+        - --no-control-socket
+        - --workers
+        - '2'
+        - --bind
+        - 0.0.0.0:8000
+        - office.wsgi:application
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+        readinessProbe:
+          httpGet:
+            path: /health/
+            port: 8000
+            httpHeaders:
+            - name: Host
+              value: localhost
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /live/
+            port: 8000
+            httpHeaders:
+            - name: Host
+              value: localhost
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 6
+        startupProbe:
+          httpGet:
+            path: /live/
+            port: 8000
+            httpHeaders:
+            - name: Host
+              value: localhost
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 30
+      volumes: []
+      serviceAccountName: web-status
+  minReadySeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vault
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vault
+  template:
+    metadata:
+      labels:
+        app: vault
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: vault
+        image: localhost/collage-office:rc6
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: OFFICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_KEY
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: DB_PASSWORD
+        - name: OFFICE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_HOST
+        - name: VAULT_KEY
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: VAULT_KEY
+        volumeMounts:
+        - name: archives
+          mountPath: /vault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 300m
+            memory: 768Mi
+        command:
+        - nice
+        - -n
+        - '10'
+        - python
+        - manage.py
+        - vault
+        - schedule
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+      volumes:
+      - name: archives
+        persistentVolumeClaim:
+          claimName: archives
+      securityContext:
+        fsGroup: 10001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: gateway
+        image: caddy:2-alpine
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: OFFICE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: OFFICE_HOST
+        - name: STAFF_NETWORK
+          valueFrom:
+            secretKeyRef:
+              name: office
+              key: STAFF_NETWORK
+        volumeMounts:
+        - name: certificates
+          mountPath: /data
+        - name: files
+          mountPath: /etc/caddy/Caddyfile
+          subPath: Caddyfile
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 150m
+            memory: 128Mi
+      volumes:
+      - name: certificates
+        persistentVolumeClaim:
+          claimName: certificates
+      - name: files
+        configMap:
+          name: office-files
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet

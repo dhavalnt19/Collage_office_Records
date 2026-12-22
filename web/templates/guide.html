@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}
+<div class="row"><h1>Help &amp; Guide</h1><button onclick="print()">Print guide</button><button onclick="tour(0)">Start walkthrough</button></div>
+<form class="row"><input name="q" value="{{q}}" type="search" aria-label="Find a task" placeholder="Search tasks or steps"><button>Search</button><a href="/guide/">All tasks</a></form>
+<section class="hide">{% for a in topics %}<p><a href="#{{a.key}}">{{a.title}}</a></p>{% empty %}No matching steps. Try a shorter keyword.{% endfor %}</section>
+{% for a in topics %}<section id="{{a.key}}" class="article"><h2>{{a.title}}</h2><ol>{% for step in a.steps %}<li>{{step}}</li>{% endfor %}</ol>
+{% if a.image %}<details><summary>Show example screen</summary><img loading="lazy" style="width:100%" src="/guide/{{a.key}}/" alt="{{a.title}} example"></details>{% endif %}
+<a class="hide" href="{{a.url}}">Open task →</a></section>{% endfor %}
+<footer class="hide" style="text-align:center;margin-top:22px;font-size:10px;color:#53677b">Developer: Dhaval Talekar</footer>
+{% endblock %}

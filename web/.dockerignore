@@ -1,0 +1,16 @@
+**/__pycache__
+**/*.sqlite3
+**/*.env
+.ruff_cache
+
+**/.env*
+**/*.env.*
+**/*.csv
+**/*.xlsx
+**/*.docx
+**/*.enc
+**/*.log
+**/*.key
+**/*.pem
+**/uploads
+**/backups
